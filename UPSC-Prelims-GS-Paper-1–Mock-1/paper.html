@@ -103,7 +103,7 @@ function waitingView(t){
     view = "wait";
     $("#app").innerHTML = `<div class="panel"><h2>${esc(CONFIG.title)}</h2>
       <p class="muted">100 questions · ${MINS} minutes · ${CONFIG.marksCorrect} marks each · negative marking ${(CONFIG.negative).toFixed(2)} per wrong answer</p>
-      <p>The paper opens at <b>${new Date(START).toLocaleString([], {dateStyle:"full", timeStyle:"short"})}</b> (your device's time zone) and closes automatically at <b>${new Date(END).toLocaleTimeString([], {timeStyle:"short"})}</b>.</p>
+      <p>The paper opens at <b>${new Date(START).toLocaleString([], {dateStyle:"full", timeStyle:"short"})}</b> and closes automatically at <b>${new Date(END).toLocaleTimeString([], {timeStyle:"short"})}</b>.</p>
       <div class="big" id="cd"></div>
       <ul><li>All 100 questions will appear on one page. Scroll from Q1 to Q100.</li>
       <li>Your answers are saved automatically in this browser. Do not clear site data during the test.</li>
