@@ -57,6 +57,7 @@ dialog::backdrop{background:#0006}
   body{background:#fff;font-size:11pt}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
+  #printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #printArea h1{font-size:18pt;margin:0 0 4pt}
   #printArea h2{font-size:14pt;margin:16pt 0 6pt;page-break-after:avoid}
   .pq{break-inside:avoid;margin:0 0 12pt;padding-bottom:6pt;border-bottom:1px solid #ccc}
@@ -202,7 +203,7 @@ function resultView(auto){
     <p><b>${right}</b> correct · <b>${wrong}</b> wrong · <b>${skip}</b> not attempted</p>
     <table><tr><th>Subject</th><th>Qs</th><th>Right</th><th>Wrong</th><th>Skipped</th><th>Marks</th></tr>${rows}</table>
     <p><button class="btn ghost" id="onlyWrong">Show only wrong/skipped</button> <button class="btn ghost" id="showAll">Show all</button></p>
-    <p><button class="btn" id="pdfBtn3">Download combined PDF (paper + answer key + solutions)</button><br><span class="muted" style="font-size:13px">Opens your browser's print dialog: choose "Save as PDF" as the destination. If nothing opens, open this page in a normal browser tab (not an embedded preview).</span></p></div>
+    <p><button class="btn" id="pdfBtn3">Download PDF (question paper + marked answers with solutions + answer key)</button><br><span class="muted" style="font-size:13px">Opens your browser's print dialog: choose "Save as PDF" as the destination. If nothing opens, open this page in a normal browser tab (not an embedded preview).</span></p></div>
     <div class="wrap"><main id="qs">${Q.map(q=>questionHTML(q,true)).join("")}</main><aside><h3>Review</h3><div class="grid">${paletteHTML(true)}</div><div class="legend">Green = right · Red = wrong · Grey = skipped</div></aside></div>`;
   const filt = f => Q.forEach(q => { const el = $("#q"+q.n); el.style.display = (!f || state.ans[q.n]!==q.a) ? "" : "none"; });
   $("#pdfBtn3").onclick = downloadAll;
@@ -210,6 +211,27 @@ function resultView(auto){
 }
 
 function downloadAll(){
+  loadQ();
+  const L = "abcd".split("");
+  let r=0,w=0,s=0; Q.forEach(q=>{const a=state.ans[q.n]; if(!a)s++; else if(a===q.a)r++; else w++;});
+  const score=(r*CONFIG.marksCorrect-w*CONFIG.negative).toFixed(2);
+  let h = `<h1>${esc(CONFIG.title)}</h1><p>100 questions · ${MINS} minutes · +${CONFIG.marksCorrect} for each correct answer, −${CONFIG.negative.toFixed(2)} for each wrong answer</p><p><b>Contents:</b> Section 1: Question paper · Section 2: Question paper with your marked answers and detailed solutions · Section 3: Answer key only · Section 4: Final result report</p><h2>Section 1: Question paper</h2>`;
+  Q.forEach(q => { h += `<div class="pq"><b>Q${q.n}.</b> <span class="stem">${esc(q.q)}</span>` + q.o.map((o,i)=>`<div class="po">(${L[i]}) ${esc(o)}</div>`).join("") + `</div>`; });
+  h += `<h2 class="pb">Section 2: Question paper with marked answers and detailed solutions</h2><p>Correct ${r} · Incorrect ${w} · Not attempted ${s} · Score ${score} / ${Q.length*CONFIG.marksCorrect}. Green = correct option (and your correct answers), red = your wrong choice, yellow question background = not attempted.</p>`;
+  Q.forEach(q => { const a=state.ans[q.n]; const st = !a ? "NOT ATTEMPTED" : (a===q.a ? "CORRECT" : "INCORRECT");
+    const bg = !a ? ' style="background:#fff2a8"' : '';
+    h += `<div class="pq"${bg}><b>Q${q.n}.</b> <i>[${esc(q.s)}]</i> <span class="stem">${esc(q.q)}</span>` + q.o.map((o,i)=>{ const l=L[i]; let m="", sty=""; if(l===q.a){ m="✔ "; sty=' style="background:#b9e8c4"'; } else if(l===a){ m="✘ "; sty=' style="background:#f6b8b8"'; } const yours = (l===a) ? " ← your answer" : ""; const txt = esc(o); return `<div class="po"${sty}>${m}(${l}) ${l===q.a?"<b>"+txt+"</b>":txt}${yours}</div>`; }).join("") + `<div class="po"><b>Result: ${st}</b> · Correct answer: (${q.a}) · Your answer: ${a?"("+a+")":"not attempted"}</div><div class="po"><b>Solution:</b> ${esc(q.e||"")}</div></div>`; });
+  h += `<h2 class="pb">Section 3: Answer key</h2><table class="pk">`;
+  for (let i=0;i<Q.length;i+=10) h += "<tr>" + Q.slice(i,i+10).map(q=>`<td>${q.n} – ${q.a}</td>`).join("") + "</tr>";
+  h += `</table>`;
+  const att=r+w, pct=(score/(Q.length*CONFIG.marksCorrect)*100).toFixed(1), acc=att?(r/att*100).toFixed(1):"0.0";
+  h += `<h2 class="pb">Section 4: Final result report</h2><table class="pk"><tr><td>Total questions</td><td>${Q.length}</td></tr><tr><td>Attempted</td><td>${att}</td></tr><tr><td>Correct</td><td>${r}</td></tr><tr><td>Incorrect</td><td>${w}</td></tr><tr><td>Unattempted</td><td>${s}</td></tr><tr><td>Marks for correct answers</td><td>+${(r*CONFIG.marksCorrect).toFixed(2)}</td></tr><tr><td>Negative marks</td><td>−${(w*CONFIG.negative).toFixed(2)}</td></tr><tr><td><b>Final score</b></td><td><b>${score} / ${Q.length*CONFIG.marksCorrect}</b></td></tr><tr><td>Percentage</td><td>${pct}%</td></tr><tr><td>Accuracy (correct out of attempted)</td><td>${acc}%</td></tr></table>`;
+  const by={}; Q.forEach(q=>{const x=by[q.s]=by[q.s]||{t:0,r:0,w:0,s:0}; const a=state.ans[q.n]; x.t++; if(!a)x.s++; else if(a===q.a)x.r++; else x.w++;});
+  h += `<h3>Subject-wise performance</h3><table class="pk"><tr><td><b>Subject</b></td><td><b>Questions</b></td><td><b>Correct</b></td><td><b>Incorrect</b></td><td><b>Unattempted</b></td><td><b>Marks</b></td></tr>` + Object.entries(by).sort((a,b)=>b[1].t-a[1].t).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.t}</td><td>${v.r}</td><td>${v.w}</td><td>${v.s}</td><td>${(v.r*CONFIG.marksCorrect-v.w*CONFIG.negative).toFixed(2)}</td></tr>`).join("") + `</table><p>Report generated on ${esc(new Date().toLocaleString())}.</p>`;
+  $("#printArea").innerHTML = h;
+  try { window.print(); } catch(e) { toast("Printing is blocked here. Open the page in a normal browser tab."); }
+}
+function downloadAllOld(){
   loadQ();
   const L = "abcd".split("");
   let h = `<h1>${esc(CONFIG.title)}</h1><p>100 questions · ${MINS} minutes · +${CONFIG.marksCorrect} for each correct answer, −${CONFIG.negative.toFixed(2)} for each wrong answer</p><h2>Part 1: Question paper</h2>`;
